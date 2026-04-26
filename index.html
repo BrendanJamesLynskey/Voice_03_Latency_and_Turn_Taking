@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice 03 — Latency &amp; Turn-Taking — 800 ms Target, VAD, Interruptions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-card: #0d1117;
+            --bg-code: #161b22;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent: #76B900;
+            --accent-dim: #76B90044;
+            --accent-glow: #76B90033;
+            --border: #21262d;
+            --font-display: 'Space Grotesk', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+            --font-body: 'Inter', sans-serif;
+            --max-width: 900px;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            font-size: 17px;
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            position: relative;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .hero > * { position: relative; z-index: 1; }
+        .series-label {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: var(--accent);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+        }
+        .hero h1 {
+            font-family: var(--font-display);
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+            margin-bottom: 1rem;
+        }
+        .hero h1 .accent { color: var(--accent); }
+        .hero .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 640px;
+            margin-bottom: 2rem;
+        }
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 2.5rem;
+        }
+        .tag {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            background: var(--accent-dim);
+            white-space: nowrap;
+        }
+        .pipeline {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+            margin-bottom: 1rem;
+            max-width: var(--max-width);
+        }
+        .pipeline-step {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            padding: 0.3rem 0.7rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        .pipeline-arrow { color: var(--accent); font-size: 0.9rem; font-weight: 700; }
+        .slide {
+            min-height: 100vh;
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 4rem 1.5rem;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .slide-number {
+            font-family: var(--font-display);
+            font-size: 5rem;
+            font-weight: 700;
+            color: var(--accent-dim);
+            position: absolute;
+            top: 2rem;
+            right: 1.5rem;
+            line-height: 1;
+            user-select: none;
+        }
+        .slide h2 {
+            font-family: var(--font-display);
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 1.5rem;
+            line-height: 1.25;
+        }
+        .slide h3 {
+            font-family: var(--font-display);
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .slide p { margin-bottom: 1rem; color: var(--text-secondary); }
+        .slide p strong { color: var(--text-primary); }
+        .slide ul, .slide ol { margin-bottom: 1rem; padding-left: 1.5rem; color: var(--text-secondary); }
+        .slide li { margin-bottom: 0.4rem; }
+        .slide li strong { color: var(--text-primary); }
+        .slide code {
+            font-family: var(--font-mono);
+            font-size: 0.88em;
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            padding: 0.05rem 0.35rem;
+            border-radius: 3px;
+            color: #c9d1d9;
+        }
+        .code-block {
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            overflow: hidden;
+        }
+        .code-header {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--accent);
+            background: rgba(118, 185, 0, 0.08);
+            padding: 0.4rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .code-block pre { margin: 0; padding: 1rem; overflow-x: auto; }
+        .code-block code {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #c9d1d9;
+            background: transparent;
+            border: none;
+            padding: 0;
+        }
+        .kw { color: #ff7b72; }
+        .fn { color: #d2a8ff; }
+        .str { color: #a5d6ff; }
+        .cm { color: #8b949e; font-style: italic; }
+        .num { color: #79c0ff; }
+        .type { color: #ffa657; }
+        .dir { color: #ff7b72; }
+        .mac { color: #ffa657; }
+        .table-wrap {
+            overflow-x: auto;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th {
+            background: var(--bg-code);
+            color: var(--accent);
+            font-weight: 600;
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            font-family: var(--font-display);
+            white-space: nowrap;
+        }
+        td {
+            padding: 0.6rem 1rem;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:nth-child(even) td { background: rgba(13, 17, 23, 0.5); }
+        .diagram-flow {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .diagram-box {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .diagram-box.accent { border-color: var(--accent); color: var(--accent); background: rgba(118, 185, 0, 0.08); }
+        .diagram-box.dim { color: var(--text-secondary); border-color: var(--border); }
+        .diagram-arrow { color: var(--accent); font-size: 1.3rem; font-weight: 700; }
+        .diagram-vertical {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.3rem;
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .diagram-vertical .diagram-arrow { font-size: 1.1rem; }
+        .hierarchy {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .hierarchy-level { display: flex; align-items: center; gap: 0.75rem; }
+        .hierarchy-label {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            min-width: 80px;
+            text-align: right;
+        }
+        .hierarchy-items { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .hierarchy-item {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            padding: 0.3rem 0.6rem;
+            border-radius: 4px;
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+        .hierarchy-item.accent { border-color: var(--accent); color: var(--accent); background: rgba(118, 185, 0, 0.08); }
+        .diagram-grid {
+            display: grid;
+            gap: 0.75rem;
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .diagram-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+        .diagram-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+        .diagram-panel {
+            padding: 1rem;
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+        .diagram-panel.accent-border { border-left: 3px solid var(--accent); }
+        .diagram-panel h4 {
+            font-family: var(--font-display);
+            font-size: 1rem;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+        .diagram-panel p, .diagram-panel ul { font-size: 0.85rem; }
+        .callout {
+            background: var(--bg-card);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 8px 8px 0;
+            padding: 1rem 1.25rem;
+            margin: 1.25rem 0;
+        }
+        .callout p { margin-bottom: 0; }
+        .callout p + p { margin-top: 0.5rem; }
+        .callout .callout-label {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.3rem;
+        }
+        .contents-list { list-style: none; padding-left: 0; counter-reset: contents; }
+        .contents-list li {
+            counter-increment: contents;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .contents-list li:last-child { border-bottom: none; }
+        .contents-list li::before {
+            content: counter(contents, decimal-leading-zero);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: var(--accent);
+            min-width: 2rem;
+        }
+        .contents-list a { color: var(--text-primary); text-decoration: none; transition: color 0.2s; }
+        .contents-list a:hover { color: var(--accent); }
+        .footer {
+            text-align: center;
+            padding: 3rem 1.5rem;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border);
+            max-width: var(--max-width);
+            margin: 0 auto;
+        }
+        .footer a { color: var(--accent); text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+        .canvas-wrap {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 1.25rem 0;
+            overflow-x: auto;
+        }
+        .canvas-wrap canvas, .canvas-wrap svg { display: block; margin: 0 auto; max-width: 100%; }
+        .badge {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            vertical-align: middle;
+            margin-left: 0.3rem;
+        }
+        .badge.ok    { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+        .badge.warn  { border-color: #ffa657; color: #ffa657; background: rgba(255,166,87,0.08); }
+        .badge.bad   { border-color: #ff7b72; color: #ff7b72; background: rgba(255,123,114,0.08); }
+        @media (max-width: 640px) {
+            .slide { padding: 3rem 1rem; min-height: auto; }
+            .slide-number { font-size: 3rem; top: 1.5rem; right: 1rem; }
+            .slide h2 { font-size: 1.5rem; }
+            .diagram-grid.cols-2, .diagram-grid.cols-3 { grid-template-columns: 1fr; }
+            .pipeline { gap: 0.15rem; }
+            .pipeline-step { font-size: 0.6rem; padding: 0.2rem 0.4rem; }
+            .hero h1 { font-size: 1.8rem; }
+            table { font-size: 0.78rem; }
+        }
+    </style>
+</head>
+<body>
+<header class="hero">
+    <div class="series-label">Voice &amp; Real-Time Agents Series &mdash; Presentation 03</div>
+    <h1>Latency &amp; <span class="accent">Turn-Taking</span> &mdash; Hitting the 800 ms Target</h1>
+    <p class="subtitle">Where every millisecond goes: VAD, EoU detection, semantic turn-taking, interruption handling, buffering strategies, filler words, and the diagnostics that tell you what to fix.</p>
+
+    <div class="tags">
+        <span class="tag">Latency</span>
+        <span class="tag">VAD</span>
+        <span class="tag">Turn-Taking</span>
+        <span class="tag">EoU Detection</span>
+        <span class="tag">Interruption</span>
+        <span class="tag">Silero</span>
+        <span class="tag">Diagnostics</span>
+    </div>
+
+    <div class="pipeline">
+        <span class="pipeline-step">User speaks</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">VAD</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">EoU detect</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">ASR final</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">LLM TTFT</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">TTS first chunk</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step">Audio out</span>
+    </div>
+</header>
+
+<section class="slide" id="slide-00">
+    <div class="slide-number">00</div>
+    <h2>Topics We&rsquo;ll Cover</h2>
+    <ul class="contents-list">
+        <li><a href="#slide-01">The 800 ms Target &mdash; What Humans Expect</a></li>
+        <li><a href="#slide-02">Where Latency Comes From &mdash; ASR, LLM TTFT, TTS First Chunk, Network</a></li>
+        <li><a href="#slide-03">VAD &amp; End-of-Utterance Detection</a></li>
+        <li><a href="#slide-04">Semantic Turn-Taking &mdash; Model-Based EoU</a></li>
+        <li><a href="#slide-05">Interruption Handling &mdash; User Speaks During Reply</a></li>
+        <li><a href="#slide-06">Buffering &amp; Chunking &mdash; Keep Audio Flowing</a></li>
+        <li><a href="#slide-07">Filler Words &amp; the &ldquo;Thinking&rdquo; Effect</a></li>
+        <li><a href="#slide-08">Diagnostics &amp; Metrics</a></li>
+        <li><a href="#slide-09">What to Take Away</a></li>
+    </ul>
+</section>
+
+<section class="slide" id="slide-01">
+    <div class="slide-number">01</div>
+    <h2>The 800 ms Target &mdash; What Humans Expect</h2>
+    <p>The 800 ms figure comes from conversation science, not engineering convention. Stivers et al. (<em>PNAS</em>, 2009) analysed 10 languages and found the median inter-turn gap is <strong>200 ms</strong>, with the distribution tailing off sharply above 600 ms. By 800 ms, listeners start generating &ldquo;uh, are you there?&rdquo; uncertainty signals. By 2000 ms they assume a breakdown.</p>
+
+    <div class="canvas-wrap">
+        <svg viewBox="0 0 700 220" width="700" height="220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrLt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#76B900"/>
+                </marker>
+            </defs>
+            <style>
+                .lt { fill: #8b949e; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+                .lh { fill: #e6edf3; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; }
+                .la { stroke: #76B900; stroke-width: 1.5; fill: none; }
+                .lv { stroke: #30363d; stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
+            </style>
+            <!-- Axes -->
+            <line x1="60" y1="160" x2="680" y2="160" stroke="#30363d" stroke-width="1.5" marker-end="url(#arrLt)"/>
+            <line x1="60" y1="20"  x2="60"  y2="165" stroke="#30363d" stroke-width="1.5"/>
+            <text x="345" y="205" text-anchor="middle" class="lh">Time from end of user turn (ms)</text>
+            <text x="15" y="95" text-anchor="middle" class="lh" transform="rotate(-90,15,95)">Comfort</text>
+            <!-- Curve: rough bell shifted left -->
+            <path d="M 60,158 C 100,158 140,80 200,50 C 260,20 310,22 350,45 C 390,68 430,130 480,150 C 530,162 600,161 670,160" fill="none" stroke="#76B900" stroke-width="2.5"/>
+            <!-- Zone markers -->
+            <line x1="200" y1="20" x2="200" y2="160" class="lv"/>
+            <text x="202" y="16" class="lt">0 ms</text>
+            <line x1="340" y1="20" x2="340" y2="160" class="lv"/>
+            <text x="342" y="16" class="lt">200 ms (median human)</text>
+            <line x1="480" y1="20" x2="480" y2="160" class="lv"/>
+            <text x="482" y="16" class="lt">600 ms</text>
+            <line x1="560" y1="20" x2="560" y2="160" stroke="#ffa657" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="562" y="16" style="fill:#ffa657;font-family:'JetBrains Mono',monospace;font-size:10px;">800 ms target</text>
+            <line x1="630" y1="20" x2="630" y2="160" stroke="#ff7b72" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="584" y="175" style="fill:#ff7b72;font-family:'JetBrains Mono',monospace;font-size:10px;">2000 ms: assumed breakdown</text>
+        </svg>
+    </div>
+
+    <h3>Perceptual categories</h3>
+    <div class="diagram-grid cols-3">
+        <div class="diagram-panel accent-border">
+            <h4>&lt; 300 ms &mdash; Instant</h4>
+            <p>Matches fastest human conversation. Achievable with OpenAI Realtime API or a well-tuned Cartesia/Flash + Haiku pipeline. Users report the bot feels &ldquo;quick-thinking&rdquo;.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>300&ndash;800 ms &mdash; Acceptable</h4>
+            <p>The target zone for most production bots. Slight pause is noticeable but interpreted as natural processing. A Deepgram Nova-3 + gpt-4o-mini + Cartesia Sonic pipeline sits at ~550&ndash;650 ms.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>&gt; 800 ms &mdash; Problematic</h4>
+            <p>Users interpret silence as failure, network drop, or the bot not having heard them. Barge-in rates increase; satisfaction scores drop significantly. Whisper Large-v3 + GPT-4o + ElevenLabs v2 without streaming lands here.</p>
+        </div>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">The 800 ms is end-to-end</div>
+        <p>The clock starts when the user finishes speaking (EoU event) and stops when the <em>first audio byte</em> exits the speaker. This includes: ASR final latency, any LLM prefill and TTFT, TTS first-chunk latency, and network round-trip. Every millisecond from every stage counts against the same budget.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-02">
+    <div class="slide-number">02</div>
+    <h2>Where Latency Comes From &mdash; ASR, LLM TTFT, TTS First Chunk, Network</h2>
+    <p>A production voice pipeline at p50 latency looks roughly like this. Each column is a stage; stack heights are proportional to latency contribution. The optimisation levers differ by stage.</p>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Stage</th><th>Slow baseline</th><th>Optimised</th><th>Fastest possible</th><th>Key lever</th></tr></thead>
+            <tbody>
+                <tr><td>VAD + EoU silence buffer</td><td>600 ms</td><td>300 ms</td><td>100 ms</td><td>Silence threshold: lower = faster but more false triggers</td></tr>
+                <tr><td>ASR final transcript</td><td>500 ms (Whisper Large)</td><td>180 ms (Deepgram Nova-3)</td><td>0 ms (overlap with EoU)</td><td>Cloud streaming ASR with <code>speech_final</code> flag</td></tr>
+                <tr><td>LLM TTFT</td><td>700 ms (GPT-4o full prompt)</td><td>280 ms (Claude 3.5 Haiku)</td><td>180 ms (Llama 3.1-8B local)</td><td>Short system prompt; prompt caching; smaller model</td></tr>
+                <tr><td>TTS first chunk</td><td>400 ms (ElevenLabs v2)</td><td>90 ms (Cartesia Sonic)</td><td>75 ms (ElevenLabs Flash)</td><td>Latency-first TTS; stream on sentence boundary</td></tr>
+                <tr><td>Network (server &rarr; client)</td><td>80 ms (cross-region)</td><td>20 ms (same-region)</td><td>5 ms (co-located)</td><td>Deploy agent close to TTS service; use CDN edge</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>Example stacks &mdash; total p50 latency</h3>
+    <div class="diagram-grid cols-3">
+        <div class="diagram-panel accent-border">
+            <h4>Whisper L + GPT-4o + ElevenLabs v2</h4>
+            <p>EoU 400 + ASR 500 + LLM 700 + TTS 300 + net 50 = <strong>~1950 ms</strong>. Over budget by 2&times;. Do not ship this without aggressive optimisation.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>Deepgram Nova-3 + gpt-4o-mini + Cartesia Sonic 2</h4>
+            <p>EoU 300 + ASR 180 + LLM 320 + TTS 90 + net 20 = <strong>~910 ms</strong>. Near budget. Tune EoU silence to 200 ms to reach ~800 ms.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>OpenAI Realtime API</h4>
+            <p>EoU 300 + audio&rarr;audio TTFT 380 + net 20 = <strong>~700 ms</strong>. Under budget at p50. At p95 (busy periods) &asymp; 950 ms &mdash; still acceptable.</p>
+        </div>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Parallelise ASR and LLM pre-fill</div>
+        <p>With streaming ASR (<code>interim_results=true</code>), the LLM can start receiving partial transcripts before <code>speech_final</code> is set. A common pattern is to begin LLM pre-fill with interim transcripts and only &ldquo;commit&rdquo; the generation after the final transcript arrives. This overlaps &asymp; 200 ms of ASR wait with LLM prefill, effectively removing ASR from the serial budget.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-03">
+    <div class="slide-number">03</div>
+    <h2>VAD &amp; End-of-Utterance Detection</h2>
+    <p>Voice Activity Detection (VAD) answers the binary question: <em>is the user speaking right now?</em>. End-of-Utterance (EoU) answers: <em>has the user finished speaking?</em>. They are related but distinct. A VAD that fires on every voiced frame will over-trigger; a silence-based EoU that waits 800 ms will feel sluggish.</p>
+
+    <h3>Silero VAD &mdash; the standard choice</h3>
+    <div class="diagram-grid cols-2">
+        <div class="diagram-panel accent-border">
+            <h4>Architecture</h4>
+            <p>Silero VAD (Silero AI, 2021; v5.1 as of 2025) is an 8-layer LSTM-based classifier trained on 6,000 h of noisy multilingual audio. Input: 512-sample (32 ms at 16 kHz) STFT-magnitude chunk. Output: speech probability 0.0&ndash;1.0. Inference on CPU: &lt;1 ms / chunk; ONNX-exported for cross-platform use. Model size: 1.6 MB. Ships with Pipecat as <code>SileroVADAnalyzer</code>; available directly via <code>silero_vad</code> PyPI package.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>Key parameters</h4>
+            <ul>
+                <li><code>threshold</code> (default 0.5): speech/non-speech boundary. Lower = more sensitive, more false positives. 0.35 is common for noisy call-centre audio.</li>
+                <li><code>min_speech_duration_ms</code> (default 250): ignore bursts shorter than this. Filters coughs, clicks.</li>
+                <li><code>min_silence_duration_ms</code> (default 100): minimum silence before a speech segment is ended. Set higher to avoid splitting mid-sentence pauses.</li>
+                <li><code>speech_pad_ms</code> (default 30): padding added to both ends of a detected segment.</li>
+            </ul>
+        </div>
+    </div>
+
+    <h3>Silence-based EoU implementation</h3>
+    <div class="code-block">
+        <div class="code-header">python — Silero VAD + EoU timer in an asyncio stream processor</div>
+<pre><code><span class="kw">import</span> asyncio, time
+<span class="kw">from</span> silero_vad <span class="kw">import</span> <span class="fn">load_silero_vad</span>, <span class="fn">read_audio</span>
+
+model = <span class="fn">load_silero_vad</span>()
+EOU_SILENCE_MS = <span class="num">300</span>   <span class="cm"># declare end-of-utterance after 300 ms silence</span>
+
+last_speech: <span class="type">float</span> = <span class="num">0.0</span>
+in_utterance: <span class="type">bool</span> = <span class="kw">False</span>
+
+<span class="kw">async def</span> <span class="fn">process_chunk</span>(pcm_chunk: <span class="type">bytes</span>) -&gt; <span class="kw">None</span>:
+    <span class="kw">global</span> last_speech, in_utterance
+    <span class="cm"># model expects float32 tensor of shape [512]</span>
+    prob = model(pcm_tensor, <span class="num">16000</span>).<span class="fn">item</span>()
+    now = time.<span class="fn">monotonic</span>() * <span class="num">1000</span>
+
+    <span class="kw">if</span> prob &gt; <span class="num">0.5</span>:
+        last_speech = now
+        <span class="kw">if not</span> in_utterance:
+            in_utterance = <span class="kw">True</span>
+            <span class="kw">await</span> <span class="fn">on_speech_started</span>()
+    <span class="kw">elif</span> in_utterance <span class="kw">and</span> (now - last_speech) &gt; <span class="type">EOU_SILENCE_MS</span>:
+        in_utterance = <span class="kw">False</span>
+        <span class="kw">await</span> <span class="fn">on_end_of_utterance</span>()  <span class="cm"># &rarr; trigger ASR final + LLM</span></code></pre>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Echo cancellation &mdash; never miss this</div>
+        <p>When the TTS is playing audio, that audio leaks back into the microphone. Without acoustic echo cancellation (AEC), the VAD will detect the <em>bot&rsquo;s own voice</em> as user speech and enter an infinite loop. In WebRTC (LiveKit / Daily) AEC is handled by the browser&rsquo;s WebRTC stack. In a telephony pipeline, you must gate the VAD with a <code>TTSStartedFrame</code> / <code>TTSStoppedFrame</code> signal and suppress VAD during TTS playout.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-04">
+    <div class="slide-number">04</div>
+    <h2>Semantic Turn-Taking &mdash; Model-Based EoU</h2>
+    <p>Silence-based EoU has a fundamental problem: speakers pause mid-sentence. A 300 ms silence after <em>&ldquo;I want to book a flight to &mdash;&rdquo;</em> should <em>not</em> trigger a bot response. Semantic turn-taking uses a small model to predict whether the user has finished a complete thought, not just gone quiet.</p>
+
+    <h3>Two approaches</h3>
+    <div class="diagram-grid cols-2">
+        <div class="diagram-panel accent-border">
+            <h4>Turn classifier on ASR interim text</h4>
+            <p>A small binary text classifier (e.g. a fine-tuned DistilBERT or a 3B-parameter SLM) receives the interim ASR transcript and outputs P(turn_complete). Threshold at ~0.85. LiveKit uses this pattern with an optional <code>turn_detector</code> plugin (model: <code>livekit-agents/turn-detector-v1</code>, 60M params, fine-tuned from SmolLM). Adds ~30 ms latency for inference but reduces false EoU by ~40 %.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>End-of-utterance token in ASR</h4>
+            <p>Deepgram&rsquo;s <code>speech_final: true</code> flag and AssemblyAI&rsquo;s <code>session_information.punctuate</code> both apply sentence-boundary models on the server side. These are effectively semantic EoU: the model has detected a sentence-final intonation pattern or punctuation. Enabling them adds &asymp; 50&ndash;80 ms server-side processing but eliminates most mid-sentence false triggers.</p>
+        </div>
+    </div>
+
+    <h3>LiveKit turn-detector integration</h3>
+    <div class="code-block">
+        <div class="code-header">python — livekit-agents with semantic turn-detector</div>
+<pre><code><span class="kw">from</span> livekit.plugins <span class="kw">import</span> turn_detector
+
+agent = <span class="type">VoicePipelineAgent</span>(
+    vad=silero.<span class="type">VAD</span>.<span class="fn">load</span>(),
+    stt=deepgram.<span class="type">STT</span>(model=<span class="str">"nova-3"</span>,
+                       endpointing_ms=<span class="num">25</span>),      <span class="cm"># short silence; turn-detector controls EoU</span>
+    turn_detector=turn_detector.<span class="type">EOUModel</span>(
+        unlikely_threshold=<span class="num">0.3</span>,               <span class="cm"># below this: definitely not EoU</span>
+        likely_threshold=<span class="num">0.8</span>,                <span class="cm"># above this: definitely EoU</span>
+    ),
+    llm=openai.<span class="type">LLM</span>(model=<span class="str">"gpt-4o-mini"</span>),
+    tts=cartesia.<span class="type">TTS</span>(voice=<span class="str">"a0e99841..."</span>),
+    min_endpointing_delay=<span class="num">0.2</span>,               <span class="cm"># 200 ms minimum silence regardless</span>
+    max_endpointing_delay=<span class="num">1.0</span>,               <span class="cm"># 1 s maximum wait; force EoU</span>
+)</code></pre>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Latency vs. accuracy trade-off</div>
+        <p>Semantic EoU adds ~30&ndash;80 ms latency but prevents a significantly worse user experience: a bot that interrupts mid-sentence, generates a partial-question response, then has to recover. The rule of thumb: use silence-only EoU for short-form interactions (yes/no, number entry) and semantic EoU for open-ended conversation. The LiveKit turn-detector v1 has a WER-of-EoU of ~4 % vs. ~18 % for 300 ms silence alone on the Santa Barbara Corpus of Spoken American English.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-05">
+    <div class="slide-number">05</div>
+    <h2>Interruption Handling &mdash; User Speaks During Reply</h2>
+    <p>Interruption (barge-in) happens when the user speaks while the bot is playing audio. This is natural in human conversation &mdash; we interrupt to redirect, correct, or confirm. A bot that ignores barge-in feels robotic; a bot that is over-sensitive cancels unnecessarily. Getting this right requires coordination across three layers: VAD, pipeline state machine, and TTS playout.</p>
+
+    <h3>State machine for barge-in</h3>
+    <div class="diagram-vertical">
+        <div class="diagram-box">State: IDLE &mdash; waiting for user</div>
+        <span class="diagram-arrow">&darr; VAD speech_start</span>
+        <div class="diagram-box">State: LISTENING &mdash; ASR streaming</div>
+        <span class="diagram-arrow">&darr; EoU detected</span>
+        <div class="diagram-box">State: GENERATING &mdash; LLM + TTS running</div>
+        <span class="diagram-arrow">&darr; VAD speech_start (barge-in!)</span>
+        <div class="diagram-box accent">Barge-in: cancel LLM &amp; TTS; truncate playout; return to LISTENING</div>
+    </div>
+
+    <h3>Implementation details by layer</h3>
+    <div class="diagram-grid cols-3">
+        <div class="diagram-panel accent-border">
+            <h4>LLM cancellation</h4>
+            <p>Cancel the streaming HTTP request to the LLM provider. In Python: <code>response_task.cancel()</code> on the asyncio task wrapping the streaming call. Drop all buffered tokens. Do not flush partial text to TTS.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>TTS playout truncation</h4>
+            <p>Stop streaming from the TTS WebSocket. In Pipecat: send a <code>TTSStoppedFrame</code> which causes <code>OutputTransport</code> to stop writing PCM. The in-flight audio buffer in the WebRTC jitter buffer will drain (typically 1&ndash;2 chunks, &asymp; 200&ndash;500 ms). You cannot instantly silence already-transmitted audio; account for the drain latency in UX testing.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>Context injection</h4>
+            <p>Inject a truncation marker into the LLM context so the model knows it was interrupted: <code>{"role":"assistant","content":"[interrupted]"}</code>. Without this, the model&rsquo;s next response may try to continue the cancelled sentence, producing incoherent speech.</p>
+        </div>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Barge-in sensitivity tuning</div>
+        <p>Set the VAD threshold higher during TTS playout (&asymp; 0.7 vs 0.5 at rest) to avoid triggering on background noise or the user clearing their throat. Pipecat exposes <code>vad.set_args(threshold=0.7)</code> which you call in a <code>TTSStartedFrame</code> handler and revert in <code>TTSStoppedFrame</code>. LiveKit&rsquo;s <code>VoicePipelineAgent</code> does this automatically when <code>allow_interruptions=True</code>.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-06">
+    <div class="slide-number">06</div>
+    <h2>Buffering &amp; Chunking &mdash; Keep Audio Flowing</h2>
+    <p>The gap between LLM token generation and TTS audio output is filled by two buffers: the <strong>TTS input buffer</strong> (text waiting to be synthesised) and the <strong>TTS output buffer</strong> (PCM audio waiting to be played). Getting the buffer sizes right prevents both underruns (silence gaps) and overruns (delayed cancellation on barge-in).</p>
+
+    <h3>Text chunking strategy</h3>
+    <div class="diagram-grid cols-2">
+        <div class="diagram-panel accent-border">
+            <h4>Sentence-boundary flushing</h4>
+            <p>Buffer LLM tokens until a sentence-final boundary: <code>.</code>, <code>!</code>, <code>?</code>, or <code>;</code> followed by whitespace. Send the complete sentence to TTS as a single call. This is the lowest-latency strategy that avoids prosody artefacts from mid-sentence splits. Implementation: a small FSM or regex <code>r&rsquo;(?&lt;=[.!?;])\s&rsquo;</code>.</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>Timeout-based flushing</h4>
+            <p>If no sentence boundary arrives within 200 ms of the last token, flush the current buffer regardless. This prevents &ldquo;silent wait&rdquo; at the start of long LLM outputs where the model takes &gt;200 ms to emit the first sentence boundary. Pipecat&rsquo;s <code>LLMFullResponseAggregator</code> implements both strategies with <code>sentence_aggregator_timeout_secs=0.2</code>.</p>
+        </div>
+    </div>
+
+    <h3>Audio playout buffer sizing</h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Buffer size</th><th>Duration (44.1 kHz stereo PCM)</th><th>Trade-off</th></tr></thead>
+            <tbody>
+                <tr><td>1 chunk (4096 samples)</td><td>~93 ms</td><td>Minimum latency; any jitter causes audible gaps</td></tr>
+                <tr><td>3 chunks (12288 samples)</td><td>~278 ms</td><td>Recommended minimum for network streaming (WebSocket latency jitter ~50 ms p95)</td></tr>
+                <tr><td>6 chunks (24576 samples)</td><td>~557 ms</td><td>Safe for high-jitter PSTN paths; adds 280 ms to cancel latency on barge-in</td></tr>
+                <tr><td>Adaptive (Cartesia default)</td><td>~150&ndash;350 ms</td><td>Grows during network congestion, shrinks during low jitter; best default</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">The streaming TTS overlap trick</div>
+        <p>For multi-sentence responses, begin streaming the first sentence to TTS before the LLM has finished generating sentence two. The TTS is playing sentence one while sentence two is still being generated, hiding both TTS processing latency and inter-sentence LLM generation time behind audio playout. Pipecat does this automatically when you pipe LLM streaming output directly to a TTS processor without a <code>FullResponseAggregator</code>.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-07">
+    <div class="slide-number">07</div>
+    <h2>Filler Words &amp; the &ldquo;Thinking&rdquo; Effect</h2>
+    <p>When the pipeline latency genuinely exceeds 500 ms, a purely technical fix is not always feasible. <strong>Filler words</strong> (&ldquo;Let me check that&hellip;&rdquo;, &ldquo;Sure, one moment&hellip;&rdquo;) are a social-engineering technique that masks perceived latency by giving the user something to hear immediately, shifting the clock from &ldquo;silence start&rdquo; to &ldquo;content start&rdquo;.</p>
+
+    <h3>Filler architecture patterns</h3>
+    <div class="diagram-grid cols-2">
+        <div class="diagram-panel accent-border">
+            <h4>Immediate pre-synthesis filler</h4>
+            <p>On EoU detection, immediately synthesise and begin playing a short filler phrase from a pre-rendered audio library (not through TTS &mdash; that adds latency!). Pre-render 5&ndash;10 phrases as PCM files at startup: <em>&ldquo;Let me think&hellip;&rdquo;</em>, <em>&ldquo;Sure&hellip;&rdquo;</em>, <em>&ldquo;Absolutely&hellip;&rdquo;</em>. Play one at random while the LLM generates. Total added latency: 0 ms (playback begins instantly from memory).</p>
+        </div>
+        <div class="diagram-panel accent-border">
+            <h4>LLM-instructed filler injection</h4>
+            <p>Prompt the LLM to begin <em>every</em> response with a one-word or one-phrase acknowledgement: &ldquo;Always start your reply with a brief acknowledgement word or phrase like &lsquo;Sure&rsquo;, &lsquo;Got it&rsquo;, or &lsquo;Of course&rsquo; before the substantive content.&rdquo; This is synthesised as part of the normal TTS pipeline; no audio pre-rendering needed. The filler is typically 1&ndash;3 tokens, so TTS first-chunk arrives at ~90 ms (Cartesia Sonic) with a fully natural voice rather than a recorded clip.</p>
+        </div>
+    </div>
+
+    <h3>When to use which</h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Scenario</th><th>Approach</th><th>Rationale</th></tr></thead>
+            <tbody>
+                <tr><td>Tool call / database lookup (&gt;1 s delay)</td><td>Pre-rendered filler + progress update</td><td>LLM cannot reply until tool result returns; pre-rendered plays instantly</td></tr>
+                <tr><td>General response (&lt;1 s expected)</td><td>LLM-instructed filler</td><td>Natural voice continuity; no jarring transition from recorded to synthesised</td></tr>
+                <tr><td>High-emotion / empathetic context</td><td>LLM-instructed only</td><td>Pre-rendered clips sound robotic in emotional moments; LLM can vary filler by context</td></tr>
+                <tr><td>PSTN / telephony (legacy phones)</td><td>Comfort noise injection</td><td>Some legacy handsets interpret silence as call drop; DTMF comfort-noise burst keeps circuit alive</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Avoid filler overuse</div>
+        <p>Users exposed to the same filler phrase &gt;3 times in a session rate it as &ldquo;robotic&rdquo; (internal A/B test data from Daily.co, 2024). Maintain a per-session filler history and weight against recently used phrases. A library of 8&ndash;12 phrases with weighted random selection reduces repetition to imperceptible levels.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-08">
+    <div class="slide-number">08</div>
+    <h2>Diagnostics &amp; Metrics</h2>
+    <p>You cannot optimise what you do not measure. A production voice bot should emit structured telemetry for every session turn. The key metrics span three categories: latency, quality, and conversation health.</p>
+
+    <h3>Latency metrics &mdash; instrument every stage</h3>
+    <div class="code-block">
+        <div class="code-header">python — OpenTelemetry span instrumentation in a Pipecat processor</div>
+<pre><code><span class="kw">from</span> opentelemetry <span class="kw">import</span> trace
+<span class="kw">from</span> opentelemetry.trace <span class="kw">import</span> <span class="type">SpanKind</span>
+
+tracer = trace.<span class="fn">get_tracer</span>(<span class="str">"voice-bot"</span>)
+
+<span class="kw">class</span> <span class="type">InstrumentedSTTService</span>(<span class="type">DeepgramSTTService</span>):
+    <span class="kw">async def</span> <span class="fn">process_frame</span>(self, frame, direction):
+        <span class="kw">if isinstance</span>(frame, <span class="type">UserStartedSpeakingFrame</span>):
+            self._eou_start = time.<span class="fn">monotonic</span>()
+
+        <span class="kw">if isinstance</span>(frame, <span class="type">TranscriptionFrame</span>) <span class="kw">and</span> frame.is_final:
+            latency_ms = (time.<span class="fn">monotonic</span>() - self._eou_start) * <span class="num">1000</span>
+            <span class="kw">with</span> tracer.<span class="fn">start_as_current_span</span>(<span class="str">"asr_final_latency"</span>,
+                                                kind=<span class="type">SpanKind</span>.INTERNAL) <span class="kw">as</span> span:
+                span.<span class="fn">set_attribute</span>(<span class="str">"latency_ms"</span>, latency_ms)
+                span.<span class="fn">set_attribute</span>(<span class="str">"transcript_len"</span>, <span class="fn">len</span>(frame.text))
+                <span class="fn">HISTOGRAM_ASR</span>.<span class="fn">record</span>(latency_ms)
+
+        <span class="kw">await super</span>().<span class="fn">process_frame</span>(frame, direction)</code></pre>
+    </div>
+
+    <h3>Key metrics dashboard</h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Metric</th><th>Target</th><th>Alert threshold</th><th>Instrumentation point</th></tr></thead>
+            <tbody>
+                <tr><td><code>eou_to_first_audio_ms</code></td><td>p50 &lt; 700 ms</td><td>p95 &gt; 1200 ms</td><td>EoU frame &rarr; first <code>AudioRawFrame</code> out</td></tr>
+                <tr><td><code>asr_final_latency_ms</code></td><td>p50 &lt; 200 ms</td><td>p95 &gt; 500 ms</td><td>EoU frame &rarr; <code>TranscriptionFrame(is_final=True)</code></td></tr>
+                <tr><td><code>llm_ttft_ms</code></td><td>p50 &lt; 350 ms</td><td>p95 &gt; 800 ms</td><td>First token of LLM prompt sent &rarr; first token received</td></tr>
+                <tr><td><code>tts_first_chunk_ms</code></td><td>p50 &lt; 150 ms</td><td>p95 &gt; 400 ms</td><td>First sentence sent to TTS &rarr; first audio chunk received</td></tr>
+                <tr><td><code>barge_in_rate</code></td><td>3&ndash;8 %</td><td>&gt; 20 %: bot too slow; &lt; 1 %: possible echo-cancel issue</td><td>Count <code>UserStartedSpeakingFrame</code> during GENERATING state</td></tr>
+                <tr><td><code>false_eou_rate</code></td><td>&lt; 5 %</td><td>&gt; 15 %</td><td>Manual annotation of recordings; or heuristic: LLM response &lt; 5 tokens to a &gt;50-word utterance</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="callout">
+        <div class="callout-label">Record every session</div>
+        <p>Store the full audio and transcript of a random 5 % sample of sessions (with user consent, per GDPR Art. 6 legitimate interest or explicit consent). Manual review of the worst 1 % by <code>eou_to_first_audio_ms</code> will surface the specific pipeline stage responsible for latency spikes far faster than any automated alert. Use <code>dnsmos_p.835</code> (DNSMOS v3) to auto-score audio quality on the sample and surface MOS regressions after provider updates.</p>
+    </div>
+</section>
+
+<section class="slide" id="slide-09">
+    <div class="slide-number">09</div>
+    <h2>What to Take Away</h2>
+    <ul>
+        <li><strong>800 ms is the budget.</strong> It runs from EoU to first audio byte. The clock starts when the user finishes speaking, not when your server receives the event. Account for network and buffer latency in your budget model.</li>
+        <li><strong>VAD and EoU are separate problems.</strong> Silero VAD detects voiced frames reliably in &lt;1 ms. EoU requires either a silence timeout (300&ndash;500 ms, tunable) or a semantic turn-taking model (adds 30&ndash;80 ms, reduces false triggers by ~40 %). Use semantic EoU for open-ended conversation.</li>
+        <li><strong>Barge-in requires tri-layer coordination:</strong> cancel LLM task &rarr; stop TTS WebSocket &rarr; send <code>TTSStoppedFrame</code> to drain playout buffer. Inject <code>[interrupted]</code> into the LLM context to prevent incoherent continuation.</li>
+        <li><strong>Buffer strategically.</strong> 3&ndash;6 TTS output chunks prevent jitter-induced gaps. Sentence-boundary flushing to TTS prevents prosody artefacts. Overlap TTS playout of sentence N with generation of sentence N+1.</li>
+        <li><strong>Filler words mask unavoidable latency.</strong> Pre-render 8&ndash;12 short phrases as PCM for instant playback during tool calls. Use LLM-instructed fillers for natural-voice continuity on shorter delays.</li>
+        <li><strong>Instrument every stage.</strong> <code>eou_to_first_audio_ms</code> at p50 and p95. Alert on p95 &gt; 1200 ms. Record 5 % of sessions; review the worst 1 % by latency to find the bottleneck.</li>
+    </ul>
+
+    <div class="callout">
+        <div class="callout-label">The full picture</div>
+        <p>These three decks cover the complete voice stack: Deck 01 gave you the ASR and TTS component choices and their quality/latency/cost trade-offs. Deck 02 showed you the orchestration frameworks that wire them together. Deck 03 &mdash; this one &mdash; explained how to measure, diagnose, and defend the 800 ms latency budget in production. The <a href="https://github.com/BrendanJamesLynskey/LLM_Hub_Voice_RealTime">Voice &amp; Real-Time Agents sub-hub</a> links the full series index.</p>
+    </div>
+</section>
+
+<footer class="footer">
+    <p>Part of the <a href="https://github.com/BrendanJamesLynskey/LLM_Hub_Voice_RealTime">Voice &amp; Real-Time Agents Series</a></p>
+    <p style="margin-top: 0.5rem; font-size: 0.8rem;"><a href="https://github.com/BrendanJamesLynskey/LLM_Hub_Voice_RealTime">Back to Series Index</a></p>
+</footer>
+<script>
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            e.preventDefault();
+            const target = document.querySelector(this.getAttribute('href'));
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.style.opacity = '1';
+                entry.target.style.transform = 'translateY(0)';
+            }
+        });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.slide').forEach(slide => {
+        slide.style.opacity = '0';
+        slide.style.transform = 'translateY(30px)';
+        slide.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+        observer.observe(slide);
+    });
+</script>
+</body>
+</html>
