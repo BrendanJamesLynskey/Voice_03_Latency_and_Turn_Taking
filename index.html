@@ -9,15 +9,15 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-primary: #0a0a0a;
-            --bg-card: #0d1117;
-            --bg-code: #161b22;
-            --text-primary: #e6edf3;
-            --text-secondary: #8b949e;
-            --accent: #76B900;
-            --accent-dim: #76B90044;
-            --accent-glow: #76B90033;
-            --border: #21262d;
+            --bg-primary: #0f2027;
+            --bg-card: #13272f;
+            --bg-code: #182f38;
+            --text-primary: #ede7dd;
+            --text-secondary: #8ca5a9;
+            --accent: #83c395;
+            --accent-dim: #83c39544;
+            --accent-glow: #83c39533;
+            --border: #23404a;
             --font-display: 'Space Grotesk', sans-serif;
             --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
             --font-body: 'Inter', sans-serif;
@@ -165,7 +165,7 @@
             border: 1px solid var(--border);
             padding: 0.05rem 0.35rem;
             border-radius: 3px;
-            color: #c9d1d9;
+            color: #cfd7d1;
         }
         .code-block {
             background: var(--bg-code);
@@ -178,7 +178,7 @@
             font-family: var(--font-mono);
             font-size: 0.75rem;
             color: var(--accent);
-            background: rgba(118, 185, 0, 0.08);
+            background: rgba(131,195,149,0.08);
             padding: 0.4rem 1rem;
             border-bottom: 1px solid var(--border);
         }
@@ -187,19 +187,19 @@
             font-family: var(--font-mono);
             font-size: 0.85rem;
             line-height: 1.6;
-            color: #c9d1d9;
+            color: #cfd7d1;
             background: transparent;
             border: none;
             padding: 0;
         }
-        .kw { color: #ff7b72; }
-        .fn { color: #d2a8ff; }
-        .str { color: #a5d6ff; }
-        .cm { color: #8b949e; font-style: italic; }
-        .num { color: #79c0ff; }
-        .type { color: #ffa657; }
-        .dir { color: #ff7b72; }
-        .mac { color: #ffa657; }
+        .kw { color: #f48f70; }
+        .fn { color: #d4c0ea; }
+        .str { color: #c3dbea; }
+        .cm { color: #8ca5a9; font-style: italic; }
+        .num { color: #a8cee8; }
+        .type { color: #eac48b; }
+        .dir { color: #f48f70; }
+        .mac { color: #eac48b; }
         .table-wrap {
             overflow-x: auto;
             margin: 1.25rem 0;
@@ -223,7 +223,7 @@
             color: var(--text-secondary);
         }
         tr:last-child td { border-bottom: none; }
-        tr:nth-child(even) td { background: rgba(13, 17, 23, 0.5); }
+        tr:nth-child(even) td { background: rgba(19,39,47,0.5); }
         .diagram-flow {
             display: flex;
             flex-wrap: wrap;
@@ -247,7 +247,7 @@
             text-align: center;
             white-space: nowrap;
         }
-        .diagram-box.accent { border-color: var(--accent); color: var(--accent); background: rgba(118, 185, 0, 0.08); }
+        .diagram-box.accent { border-color: var(--accent); color: var(--accent); background: rgba(131,195,149,0.08); }
         .diagram-box.dim { color: var(--text-secondary); border-color: var(--border); }
         .diagram-arrow { color: var(--accent); font-size: 1.3rem; font-weight: 700; }
         .diagram-vertical {
@@ -290,7 +290,7 @@
             border: 1px solid var(--border);
             color: var(--text-secondary);
         }
-        .hierarchy-item.accent { border-color: var(--accent); color: var(--accent); background: rgba(118, 185, 0, 0.08); }
+        .hierarchy-item.accent { border-color: var(--accent); color: var(--accent); background: rgba(131,195,149,0.08); }
         .diagram-grid {
             display: grid;
             gap: 0.75rem;
@@ -384,8 +384,8 @@
             margin-left: 0.3rem;
         }
         .badge.ok    { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
-        .badge.warn  { border-color: #ffa657; color: #ffa657; background: rgba(255,166,87,0.08); }
-        .badge.bad   { border-color: #ff7b72; color: #ff7b72; background: rgba(255,123,114,0.08); }
+        .badge.warn  { border-color: #eac48b; color: #eac48b; background: rgba(234,196,139,0.08); }
+        .badge.bad   { border-color: #f48f70; color: #f48f70; background: rgba(244,143,112,0.08); }
         @media (max-width: 640px) {
             .slide { padding: 3rem 1rem; min-height: auto; }
             .slide-number { font-size: 3rem; top: 1.5rem; right: 1rem; }
@@ -456,22 +456,22 @@
         <svg viewBox="0 0 700 220" width="700" height="220" xmlns="http://www.w3.org/2000/svg">
             <defs>
                 <marker id="arrLt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#76B900"/>
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#83c395"/>
                 </marker>
             </defs>
             <style>
-                .lt { fill: #8b949e; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
-                .lh { fill: #e6edf3; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; }
-                .la { stroke: #76B900; stroke-width: 1.5; fill: none; }
-                .lv { stroke: #30363d; stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
+                .lt { fill: #8ca5a9; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+                .lh { fill: #ede7dd; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; }
+                .la { stroke: #83c395; stroke-width: 1.5; fill: none; }
+                .lv { stroke: #2f4d57; stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
             </style>
             <!-- Axes -->
-            <line x1="60" y1="160" x2="680" y2="160" stroke="#30363d" stroke-width="1.5" marker-end="url(#arrLt)"/>
-            <line x1="60" y1="20"  x2="60"  y2="165" stroke="#30363d" stroke-width="1.5"/>
+            <line x1="60" y1="160" x2="680" y2="160" stroke="#2f4d57" stroke-width="1.5" marker-end="url(#arrLt)"/>
+            <line x1="60" y1="20"  x2="60"  y2="165" stroke="#2f4d57" stroke-width="1.5"/>
             <text x="345" y="205" text-anchor="middle" class="lh">Time from end of user turn (ms)</text>
             <text x="15" y="95" text-anchor="middle" class="lh" transform="rotate(-90,15,95)">Comfort</text>
             <!-- Curve: rough bell shifted left -->
-            <path d="M 60,158 C 100,158 140,80 200,50 C 260,20 310,22 350,45 C 390,68 430,130 480,150 C 530,162 600,161 670,160" fill="none" stroke="#76B900" stroke-width="2.5"/>
+            <path d="M 60,158 C 100,158 140,80 200,50 C 260,20 310,22 350,45 C 390,68 430,130 480,150 C 530,162 600,161 670,160" fill="none" stroke="#83c395" stroke-width="2.5"/>
             <!-- Zone markers -->
             <line x1="200" y1="20" x2="200" y2="160" class="lv"/>
             <text x="202" y="16" class="lt">0 ms</text>
@@ -479,10 +479,10 @@
             <text x="342" y="16" class="lt">200 ms (median human)</text>
             <line x1="480" y1="20" x2="480" y2="160" class="lv"/>
             <text x="482" y="16" class="lt">600 ms</text>
-            <line x1="560" y1="20" x2="560" y2="160" stroke="#ffa657" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <text x="562" y="16" style="fill:#ffa657;font-family:'JetBrains Mono',monospace;font-size:10px;">800 ms target</text>
-            <line x1="630" y1="20" x2="630" y2="160" stroke="#ff7b72" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <text x="584" y="175" style="fill:#ff7b72;font-family:'JetBrains Mono',monospace;font-size:10px;">2000 ms: assumed breakdown</text>
+            <line x1="560" y1="20" x2="560" y2="160" stroke="#eac48b" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="562" y="16" style="fill:#eac48b;font-family:'JetBrains Mono',monospace;font-size:10px;">800 ms target</text>
+            <line x1="630" y1="20" x2="630" y2="160" stroke="#f48f70" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="584" y="175" style="fill:#f48f70;font-family:'JetBrains Mono',monospace;font-size:10px;">2000 ms: assumed breakdown</text>
         </svg>
     </div>
 
